@@ -42,7 +42,15 @@ spec:
           env:
             {{- toYaml .Values.env | nindent 12 }}
           {{- if .Values.overrideContainerStartCommand.enabled }}
-          command: {{ .Values.overrideContainerStartCommand.command }}
+          command:
+          - sh
+          - -c
+          - |
+            set -eo pipefail
+            export SW_APM_SERVICE_KEY="$(cat /config/1-common-secrets.json | jq -r ".SW_APM_SERVICE_KEY"):$AWS_SECRET_MANAGER_ID";
+            export SW_APM_COLLECTOR="$(cat /config/1-common-secrets.json | jq -r ".SW_APM_COLLECTOR");
+            
+            {{ .Values.overrideContainerStartCommand.command }}
           args:
             {{- range .Values.overrideContainerStartCommand.args }}
             - {{ . }}
