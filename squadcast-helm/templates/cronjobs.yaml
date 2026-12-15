@@ -25,7 +25,7 @@ spec:
           volumes:
           - emptyDir: {}
             name: config-volume
-          {{- if $.Values.aws.roleAuth.enabled }}
+          {{- if (($.Values.aws).roleAuth).enabled }}
           - name: aws-token
             projected:
               sources:
@@ -48,12 +48,12 @@ spec:
               name: config-volume
           initContainers:
           - name: aws-secret-fetcher
-            image: amazon/aws-cli
+            image: {{ (($.Values.aws).fetcherImage) | default "amazon/aws-cli" | quote }}
             imagePullPolicy: Always
             volumeMounts:
             - mountPath: /config
               name: config-volume
-            {{- if $.Values.aws.roleAuth.enabled }}
+            {{- if (($.Values.aws).roleAuth).enabled }}
             - mountPath: /var/run/secrets/aws
               name: aws-token
               readOnly: true
@@ -63,7 +63,7 @@ spec:
             - -c
             - |
               set -eo pipefail
-              {{- if not $.Values.aws.roleAuth.enabled }}
+              {{- if not (($.Values.aws).roleAuth).enabled }}
               aws configure set aws_access_key_id $AWS_ACCESS_KEY
               aws configure set aws_secret_access_key $AWS_SECRET_KEY
               {{- end }}
@@ -79,7 +79,7 @@ spec:
               fi
               echo $CONFIG > /config/app-config.json
             env:
-            {{- if $.Values.aws.roleAuth.enabled }}
+            {{- if (($.Values.aws).roleAuth).enabled }}
             - name: AWS_ROLE_ARN
               value: {{ include "squadcast-helm.awsRoleArn" $ | quote }}
             - name: AWS_WEB_IDENTITY_TOKEN_FILE

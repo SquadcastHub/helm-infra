@@ -87,5 +87,13 @@ Only used when aws.roleAuth.enabled is true.
 {{- if not (kindIs "string" $account) -}}
 {{- fail "aws.accountId must be a quoted string, for example \"123456789012\"" -}}
 {{- end -}}
+{{- if eq (include "squadcast-helm.serviceAccountName" .) "default" -}}
+{{- fail "aws.roleAuth.enabled needs a dedicated service account: set serviceAccount.create=true or serviceAccount.name" -}}
+{{- end -}}
+{{- range .Values.env -}}
+{{- if has .name (list "AWS_ACCESS_KEY" "AWS_SECRET_KEY" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY") -}}
+{{- fail (printf "remove %s from env when aws.roleAuth.enabled is true" .name) -}}
+{{- end -}}
+{{- end -}}
 {{- printf "arn:aws:iam::%s:role/%s" $account $role -}}
 {{- end }}

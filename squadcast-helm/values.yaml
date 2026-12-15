@@ -108,6 +108,13 @@ affinity: {}
 
 aws:
   roleAuth:
+    # When true, the aws-secret-fetcher assumes an IAM role using the pod's
+    # service account token, and static AWS keys must be removed from env.
     enabled: false
+  # AWS account that holds the role. Must be quoted.
   accountId: ""
+  # IAM role for this service. Its trust policy must allow
+  # system:serviceaccount:<namespace>:<service account name>.
   roleName: ""
+  # Optional pinned image for the fetcher, for example "amazon/aws-cli:<tag>".
+  fetcherImage: ""
