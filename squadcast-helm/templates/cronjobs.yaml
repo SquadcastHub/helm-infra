@@ -25,6 +25,15 @@ spec:
           volumes:
           - emptyDir: {}
             name: config-volume
+          {{- if $.Values.aws.roleAuth.enabled }}
+          - name: aws-token
+            projected:
+              sources:
+              - serviceAccountToken:
+                  audience: sts.amazonaws.com
+                  expirationSeconds: 600
+                  path: token
+          {{- end }}
           containers:
           - name: {{ include "squadcast-helm.containerName" $ }}
             image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag | default $.Chart.AppVersion }}"
@@ -37,6 +46,48 @@ spec:
             volumeMounts:
             - mountPath: /config
               name: config-volume
+          initContainers:
+          - name: aws-secret-fetcher
+            image: amazon/aws-cli
+            imagePullPolicy: Always
+            volumeMounts:
+            - mountPath: /config
+              name: config-volume
+            {{- if $.Values.aws.roleAuth.enabled }}
+            - mountPath: /var/run/secrets/aws
+              name: aws-token
+              readOnly: true
+            {{- end }}
+            command:
+            - sh
+            - -c
+            - |
+              set -eo pipefail
+              {{- if not $.Values.aws.roleAuth.enabled }}
+              aws configure set aws_access_key_id $AWS_ACCESS_KEY
+              aws configure set aws_secret_access_key $AWS_SECRET_KEY
+              {{- end }}
+              aws configure set default.region us-east-1
+              mkdir -p /config/
+              # Added 1- in the start of the file name to make sure it is the first file to be read, so that app-secret/app-config can take precedence over common-secrets/common-config.
+              aws secretsmanager get-secret-value --secret-id common-secrets-$AWS_SECRET_MANAGER_ENV --query SecretString --output text > /config/1-common-secrets.json
+              aws secretsmanager get-secret-value --secret-id common-config-$AWS_SECRET_MANAGER_ENV --query SecretString --output text > /config/1-common-config.json
+              if [ -n "$AWS_SECRET_MANAGER_ID" ]; then
+                aws secretsmanager get-secret-value --secret-id $AWS_SECRET_MANAGER_ID-$AWS_SECRET_MANAGER_ENV --query SecretString --output text > /config/app-secret.json
+              else
+                echo "No AWS_SECRET_MANAGER_ID provided, skipping fetching app-secret.json"
+              fi
+              echo $CONFIG > /config/app-config.json
+            env:
+            {{- if $.Values.aws.roleAuth.enabled }}
+            - name: AWS_ROLE_ARN
+              value: {{ include "squadcast-helm.awsRoleArn" $ | quote }}
+            - name: AWS_WEB_IDENTITY_TOKEN_FILE
+              value: /var/run/secrets/aws/token
+            {{- end }}
+            {{- with $.Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           restartPolicy: Never
             
 {{- end }}

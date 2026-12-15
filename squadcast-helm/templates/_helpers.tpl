@@ -76,3 +76,16 @@ Create the name of the service account to use
 {{- end }}
 {{- end }}
 
+
+{{/*
+ARN of the IAM role that the aws-secret-fetcher init container assumes.
+Only used when aws.roleAuth.enabled is true.
+*/}}
+{{- define "squadcast-helm.awsRoleArn" -}}
+{{- $account := required "aws.accountId is required when aws.roleAuth.enabled is true" .Values.aws.accountId -}}
+{{- $role := required "aws.roleName is required when aws.roleAuth.enabled is true" .Values.aws.roleName -}}
+{{- if not (kindIs "string" $account) -}}
+{{- fail "aws.accountId must be a quoted string, for example \"123456789012\"" -}}
+{{- end -}}
+{{- printf "arn:aws:iam::%s:role/%s" $account $role -}}
+{{- end }}

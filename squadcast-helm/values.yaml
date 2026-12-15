@@ -105,3 +105,9 @@ affinity: {}
 # migration_job:
 #   command: [ "/bin/sh" ]
 #   args: [ "-c", "/app/batman search-worker /config/*.json" ]
+
+aws:
+  roleAuth:
+    enabled: false
+  accountId: ""
+  roleName: ""
