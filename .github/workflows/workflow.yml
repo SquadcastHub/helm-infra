@@ -13,8 +13,11 @@ jobs:
   release:
     # depending on default permission settings for your org (contents being read-only or read-write for workloads), you will have to add permissions
     # see: https://docs.github.com/en/actions/security-guides/automatic-token-authentication#modifying-the-permissions-for-the-github_token
+    # Skip merges of the auto-generated index.yaml PRs (branch release-index-*).
+    if: ${{ !contains(github.event.head_commit.message, 'release-index-') }}
     permissions:
       contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     env:
       CHART_DIR: squadcast-helm
@@ -46,36 +49,42 @@ jobs:
         id: check_tag
         run: |
           if git rev-parse ${{ steps.check_chart_version.outputs.tag }} >/dev/null 2>&1; then
-            echo "Tag already exists"
-            exit 1
-          else 
+            echo "Tag already exists, chart version not bumped. Skipping release."
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
             echo "Tag does not exist"
+            echo "skip=false" >> $GITHUB_OUTPUT
           fi
           
-      - name: Configure Git
+      - if: steps.check_tag.outputs.skip != 'true'
+        name: Configure Git
         run: |
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
-      - name: Install chart releaser
+      - if: steps.check_tag.outputs.skip != 'true'
+        name: Install chart releaser
         run: |
           curl -L -o /tmp/cr.tgz https://github.com/helm/chart-releaser/releases/download/v1.6.0/chart-releaser_1.6.0_linux_amd64.tar.gz
           tar -xv -C /tmp -f /tmp/cr.tgz
           mv /tmp/cr /usr/local/bin/cr
 
-      - name: Package chart using chart releaser
+      - if: steps.check_tag.outputs.skip != 'true'
+        name: Package chart using chart releaser
         run: |
           rm -rf .cr-release-packages
           cr package $CHART_DIR --config cr.yaml
       
-      - name: git create tag
+      - if: steps.check_tag.outputs.skip != 'true'
+        name: git create tag
         run: |
           git add .cr-release-packages && \
           git commit -m "Actions: Release ${{ steps.check_chart_version.outputs.tag }}" && \
           git tag ${{ steps.check_chart_version.outputs.tag }} && \
           git push origin ${{ steps.check_chart_version.outputs.tag }}
 
-      - name: chart upload
+      - if: steps.check_tag.outputs.skip != 'true'
+        name: chart upload
         env:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: |
@@ -83,14 +92,23 @@ jobs:
           cat cr.yaml
           cr upload  --token $GITHUB_TOKEN --config cr.yaml
       
-      - name: update index.yaml
+      - if: steps.check_tag.outputs.skip != 'true'
+        name: update index.yaml
         env:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: |
           cr index --token $GITHUB_TOKEN --config cr.yaml
       
-      - name: git push index.yaml
+      - if: steps.check_tag.outputs.skip != 'true'
+        name: open PR for index.yaml
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
         run: |
-          git add index.yaml && \
-          git commit -m "Actions: Release index.yaml ${{ steps.check_chart_version.outputs.tag }}" && \
-          git push origin master
+          BRANCH="release-index-${{ steps.check_chart_version.outputs.tag }}"
+          git checkout -b "$BRANCH"
+          git add index.yaml
+          git commit -m "Actions: Release index.yaml ${{ steps.check_chart_version.outputs.tag }}"
+          git push origin "$BRANCH"
+          gh pr create --base master --head "$BRANCH" \
+            --title "Release index.yaml ${{ steps.check_chart_version.outputs.tag }}" \
+            --body "Automated index.yaml update for ${{ steps.check_chart_version.outputs.tag }}. Merging this does not trigger a release."
