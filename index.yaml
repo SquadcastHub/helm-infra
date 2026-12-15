@@ -3,6 +3,16 @@ entries:
   squadcast-helm:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-15T17:38:00.466219+05:30"
+    description: A Helm chart for Kubernetes
+    digest: 8b37b4136a3c00bc3fd5beb00b35d6a6859eb75b911479666e63a25a2efe3b79
+    name: squadcast-helm
+    type: application
+    urls:
+    - https://github.com/SquadcastHub/helm-infra/releases/download/squadcast-helm-0.2.13/squadcast-helm-0.2.13.tgz
+    version: 0.2.13
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2025-05-16T19:50:05.9683876Z"
     description: A Helm chart for Kubernetes
     digest: af2b732b33824af3f880725f45d4b1f05d0bf553408d48ff1efd7ef19c1c0926
@@ -261,4 +271,4 @@ entries:
     urls:
     - https://github.com/SquadcastHub/helm-infra/releases/download/squadcast-helm-0.1.0/squadcast-helm-0.0.1.tgz
     version: 0.0.1
-generated: "2025-05-16T19:50:05.968594488Z"
+generated: "2026-12-15T17:38:00.465623+05:30"
