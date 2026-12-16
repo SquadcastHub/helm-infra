@@ -46,6 +46,7 @@ spec:
             volumeMounts:
             - mountPath: /config
               name: config-volume
+          {{- if (($.Values.aws).roleAuth).enabled }}
           initContainers:
           - name: aws-secret-fetcher
             image: {{ (($.Values.aws).fetcherImage) | default "amazon/aws-cli" | quote }}
@@ -53,20 +54,14 @@ spec:
             volumeMounts:
             - mountPath: /config
               name: config-volume
-            {{- if (($.Values.aws).roleAuth).enabled }}
             - mountPath: /var/run/secrets/aws
               name: aws-token
               readOnly: true
-            {{- end }}
             command:
             - sh
             - -c
             - |
               set -eo pipefail
-              {{- if not (($.Values.aws).roleAuth).enabled }}
-              aws configure set aws_access_key_id $AWS_ACCESS_KEY
-              aws configure set aws_secret_access_key $AWS_SECRET_KEY
-              {{- end }}
               aws configure set default.region us-east-1
               mkdir -p /config/
               # Added 1- in the start of the file name to make sure it is the first file to be read, so that app-secret/app-config can take precedence over common-secrets/common-config.
@@ -79,15 +74,14 @@ spec:
               fi
               echo $CONFIG > /config/app-config.json
             env:
-            {{- if (($.Values.aws).roleAuth).enabled }}
             - name: AWS_ROLE_ARN
               value: {{ include "squadcast-helm.awsRoleArn" $ | quote }}
             - name: AWS_WEB_IDENTITY_TOKEN_FILE
               value: /var/run/secrets/aws/token
+            {{- with (include "squadcast-helm.fetcherEnv" $) }}
+            {{- . | nindent 12 }}
             {{- end }}
-            {{- with $.Values.env }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
+          {{- end }}
           restartPolicy: Never
             
 {{- end }}

@@ -87,13 +87,27 @@ Only used when aws.roleAuth.enabled is true.
 {{- if not (kindIs "string" $account) -}}
 {{- fail "aws.accountId must be a quoted string, for example \"123456789012\"" -}}
 {{- end -}}
-{{- if eq (include "squadcast-helm.serviceAccountName" .) "default" -}}
-{{- fail "aws.roleAuth.enabled needs a dedicated service account: set serviceAccount.create=true or serviceAccount.name" -}}
-{{- end -}}
 {{- range .Values.env -}}
-{{- if has .name (list "AWS_ACCESS_KEY" "AWS_SECRET_KEY" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY") -}}
+{{- if has .name (list "AWS_ACCESS_KEY" "AWS_SECRET_KEY") -}}
 {{- fail (printf "remove %s from env when aws.roleAuth.enabled is true" .name) -}}
 {{- end -}}
 {{- end -}}
 {{- printf "arn:aws:iam::%s:role/%s" $account $role -}}
+{{- end }}
+
+{{/*
+Env for the aws-secret-fetcher init container: the service's env without AWS
+credential variables, so nothing can take precedence over the role.
+*/}}
+{{- define "squadcast-helm.fetcherEnv" -}}
+{{- $blocked := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "AWS_ROLE_ARN" "AWS_WEB_IDENTITY_TOKEN_FILE" -}}
+{{- $env := list -}}
+{{- range .Values.env -}}
+{{- if not (has .name $blocked) -}}
+{{- $env = append $env . -}}
+{{- end -}}
+{{- end -}}
+{{- if $env -}}
+{{- toYaml $env -}}
+{{- end -}}
 {{- end }}
